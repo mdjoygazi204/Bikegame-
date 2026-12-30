@@ -1,0 +1,426 @@
+<!-- ... existing code ... -->
+    @media (max-width: 640px) {
+      .rf-res-top, .rf-res-mid { grid-template-columns: 1fr; }
+      .starter-pack-box { display: none; }
+      .rf-bonus-ribbon { position: static; transform: none; display: inline-block; margin-bottom: 8px; }
+    }
+
+    /* ============================================================
+       POLICE SIREN OVERLAY & IN-GAME QUICK HUD CONTROLS
+       ============================================================ */
+    .police-siren-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 110px;
+      pointer-events: none;
+      z-index: 14;
+      display: none;
+    }
+    .police-siren-overlay.active {
+      display: block;
+      animation: sirenPulse 0.65s infinite alternate;
+    }
+    @keyframes sirenPulse {
+      0% {
+        background: linear-gradient(90deg, rgba(239, 68, 68, 0.55) 0%, transparent 45%, rgba(59, 130, 246, 0.12) 100%);
+        box-shadow: inset 0 18px 42px rgba(239, 68, 68, 0.45);
+      }
+      100% {
+        background: linear-gradient(90deg, rgba(239, 68, 68, 0.12) 0%, transparent 55%, rgba(59, 130, 246, 0.55) 100%);
+        box-shadow: inset 0 18px 42px rgba(59, 130, 246, 0.45);
+      }
+    }
+
+    .hud-mode-pill {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 16;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      padding: 5px 12px;
+      color: #F8FAFC;
+      font-family: 'Russo One', sans-serif;
+      font-size: 0.78rem;
+      letter-spacing: 0.06em;
+      backdrop-filter: blur(8px);
+    }
+    .hud-mode-pill.active {
+      display: inline-flex;
+    }
+    .hud-mini-btn {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hud-mini-btn:hover {
+      background: rgba(250, 204, 21, 0.28);
+      border-color: #FACC15;
+    }
+  </style>
+</head>
+<!-- ... existing code ... -->
+  <!-- Fullscreen responsive canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Police Chase Flashing Siren Overlay -->
+  <div id="policeSirenOverlay" class="police-siren-overlay"></div>
+
+  <!-- In-Game Quick Mode & Weather/Time Bar -->
+  <div id="hudQuickBar" class="hud-mode-pill">
+    <span id="hudModeLabel">RACING</span>
+    <button id="btnHudWeather" class="hud-mini-btn" title="Switch Weather/Time">☀ DAY</button>
+    <button id="btnHudExit" class="hud-mini-btn" style="background:rgba(239,68,68,0.35); border-color:#FCA5A5;" title="Exit Run">EXIT</button>
+  </div>
+
+  <!-- MAIN HUB / MODE SELECTION SCREEN -->
+<!-- ... existing code ... -->
+      <div class="mode-grid-bottom">
+        <!-- FREE RIDE (Unlocked) -->
+        <button id="btnFreeRide" class="mode-card">
+          <div style="font-size:2.6rem; filter:drop-shadow(0 0 12px rgba(56,189,248,0.65));">🛣️🏍️</div>
+          <div class="mode-ribbon" style="background:linear-gradient(180deg,#0EA5E9,#0369A1); color:#fff; margin-top:4px;">FREE RIDE</div>
+        </button>
+        <!-- MISSIONS (Locked Lv 3) -->
+        <button class="mode-card locked" data-req="3">
+          <div style="font-size:2.6rem; filter:drop-shadow(0 0 12px rgba(147,51,234,0.65));">🎯</div>
+          <span class="lock-pill" style="margin-top:-10px; z-index:2;">🔒 3</span>
+          <div class="mode-ribbon purple" style="margin-top:4px;">MISSIONS</div>
+        </button>
+        <!-- POLICE CHASE (Unlocked) -->
+        <button id="btnPoliceMode" class="mode-card">
+          <div style="font-size:2.6rem; filter:drop-shadow(0 0 12px rgba(239,68,68,0.75));">🚨🚓</div>
+          <div class="mode-ribbon red" style="margin-top:4px;">POLICE</div>
+        </button>
+      </div>
+<!-- ... existing code ... -->
+      <div class="upgrade-row">
+        <span>GAS MODE</span>
+        <select id="selectGasMode" style="padding:6px 10px; border-radius:6px; background:#0F172A; color:#fff; border:1px solid rgba(255,255,255,0.2);">
+          <option value="MANUAL">MANUAL</option>
+          <option value="AUTO">AUTO</option>
+        </select>
+      </div>
+      <div class="upgrade-row">
+        <span>WEATHER / TIME</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+          <button id="btnWeatherDay" class="btn btn-buy" style="min-width:58px;">DAY</button>
+          <button id="btnWeatherNight" class="btn btn-secondary" style="padding:8px 12px; font-size:0.82rem;">NIGHT</button>
+          <button id="btnWeatherRain" class="btn btn-secondary" style="padding:8px 12px; font-size:0.82rem;">RAIN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+<!-- ... existing code ... -->
+      const defaultSave = {
+        coins: 4934,
+        tickets: 1,
+        xp: 0,
+        level: 1,
+        riderName: 'Rider 65039',
+        country: 'Bangladesh',
+        speedUnit: 'KMH',
+        gasMode: 'MANUAL',
+        weather: 'DAY', // 'DAY' | 'NIGHT' | 'RAIN'
+        dailyClaimed: false,
+        bestDist: 0,
+        bikeColorIndex: 0,
+        ownedBikes: [0],
+        selectedBike: 0,
+        upgrades: { speed: 1, handling: 1, braking: 1 } // 1..5
+      };
+
+      const SHOWROOM_BIKES = [
+<!-- ... existing code ... -->
+      let distance = 0; // meters
+      let score = 0;
+      let runCoins = 0;
+      let nearMissTotal = 0;
+      let nearMissCount = 0;
+      let highSpeedSec = 0;
+      let frontLiftSec = 0;
+      let roadScroll = 0;
+      let currentMode = 'RACING'; // 'RACING' | 'FREE_RIDE' | 'POLICE'
+      let policeDistance = 0.25; // 0 = caught, higher = safer
+      let escapeSec = 0;
+      let raindrops = [];
+      for (let i = 0; i < 95; i++) {
+        raindrops.push({
+          x: Math.random(),
+          y: Math.random(),
+          len: 14 + Math.random() * 18,
+          speed: 0.9 + Math.random() * 0.75
+        });
+      }
+<!-- ... existing code ... -->
+      function updateWeatherButtons() {
+        const w = saveData.weather || 'DAY';
+        const map = { DAY: 'btnWeatherDay', NIGHT: 'btnWeatherNight', RAIN: 'btnWeatherRain' };
+        Object.keys(map).forEach((k) => {
+          const b = el(map[k]);
+          if (!b) return;
+          if (k === w) {
+            b.className = 'btn btn-buy';
+          } else {
+            b.className = 'btn btn-secondary';
+            b.style.padding = '8px 12px';
+            b.style.fontSize = '0.82rem';
+          }
+        });
+        const hudBtn = el('btnHudWeather');
+        if (hudBtn) {
+          hudBtn.textContent = w === 'NIGHT' ? '🌙 NIGHT' : w === 'RAIN' ? '🌧 RAIN' : '☀ DAY';
+        }
+      }
+
+      function setWeather(mode) {
+        saveData.weather = mode;
+        persistSave();
+        updateWeatherButtons();
+      }
+
+      function cycleWeather() {
+        const order = ['DAY', 'NIGHT', 'RAIN'];
+        const idx = order.indexOf(saveData.weather || 'DAY');
+        setWeather(order[(idx + 1) % order.length]);
+      }
+
+      function startMode(mode) {
+        currentMode = mode;
+        const label = el('hudModeLabel');
+        if (label) {
+          label.textContent = mode === 'FREE_RIDE' ? 'FREE RIDE' : mode === 'POLICE' ? 'POLICE CHASE' : 'RACING';
+        }
+        startGame();
+        el('hudQuickBar').classList.add('active');
+        el('policeSirenOverlay').classList.toggle('active', mode === 'POLICE');
+        updateWeatherButtons();
+      }
+<!-- ... existing code ... -->
+      function resetRun() {
+        player.x = 0.22;
+        player.vx = 0;
+        player.lean = 0;
+        player.speed = 95;
+        player.nitro = 100;
+        player.nitroActive = false;
+        player.wheelie = 0;
+        distance = 0;
+        score = 0;
+        runCoins = 0;
+        nearMissTotal = 0;
+        nearMissCount = 0;
+        highSpeedSec = 0;
+        frontLiftSec = 0;
+        policeDistance = 0.28;
+        escapeSec = 0;
+        traffic = [];
+<!-- ... existing code ... -->
+      // ============================================================
+      // 6. EVENT LISTENERS (Keyboard, Mouse, Touch & Hub Screens)
+      // ============================================================
+      el('btnPlay').addEventListener('click', () => el('gangsModal').classList.remove('hidden'));
+      el('btnFreeRide').addEventListener('click', () => startMode('FREE_RIDE'));
+      el('btnPoliceMode').addEventListener('click', () => startMode('POLICE'));
+      el('btnQuickRace').addEventListener('click', () => startMode('RACING'));
+      el('btnOpenGangs').addEventListener('click', () => el('gangsModal').classList.remove('hidden'));
+      el('btnCloseGangs').addEventListener('click', () => el('gangsModal').classList.add('hidden'));
+      el('btnSelectVillage').addEventListener('click', () => {
+        el('gangsModal').classList.add('hidden');
+        el('mapModal').classList.remove('hidden');
+      });
+      el('btnCloseMap').addEventListener('click', () => el('mapModal').classList.add('hidden'));
+      el('btnMapGarage').addEventListener('click', () => {
+        el('mapModal').classList.add('hidden');
+        openGarage();
+      });
+      el('btnStartRace').addEventListener('click', () => {
+        el('mapModal').classList.add('hidden');
+        startMode('RACING');
+      });
+      el('btnHudWeather').addEventListener('click', cycleWeather);
+      el('btnHudExit').addEventListener('click', () => {
+        el('hudQuickBar').classList.remove('active');
+        el('policeSirenOverlay').classList.remove('active');
+        triggerCrash();
+      });
+<!-- ... existing code ... -->
+      el('btnOpenSettings').addEventListener('click', () => {
+        updateWeatherButtons();
+        el('settingsModal').classList.remove('hidden');
+      });
+      el('btnCloseSettings').addEventListener('click', () => el('settingsModal').classList.add('hidden'));
+      el('btnUnitKMH').addEventListener('click', () => { saveData.speedUnit = 'KMH'; persistSave(); });
+      el('btnUnitMPH').addEventListener('click', () => { saveData.speedUnit = 'MPH'; persistSave(); });
+      el('selectGasMode').addEventListener('change', (e) => { saveData.gasMode = e.target.value; persistSave(); });
+      el('btnWeatherDay').addEventListener('click', () => setWeather('DAY'));
+      el('btnWeatherNight').addEventListener('click', () => setWeather('NIGHT'));
+      el('btnWeatherRain').addEventListener('click', () => setWeather('RAIN'));
+<!-- ... existing code ... -->
+      el('btnGoHome').addEventListener('click', () => {
+        el('hudQuickBar').classList.remove('active');
+        el('policeSirenOverlay').classList.remove('active');
+        resetRun();
+        showScreen(STATE.MENU);
+      });
+
+      el('btnRetry').addEventListener('click', () => startMode(currentMode));
+<!-- ... existing code ... -->
+        // Distance & road scrolling
+        const metersPerSec = player.speed / 3.6;
+        distance += metersPerSec * dt;
+        if (player.speed > 180) highSpeedSec += dt;
+        if (player.wheelie > 0.25) frontLiftSec += dt;
+        if (currentMode === 'POLICE') {
+          escapeSec += dt;
+          if (player.speed < 120) {
+            policeDistance -= dt * 0.085;
+          } else {
+            policeDistance = Math.min(0.42, policeDistance + dt * 0.04);
+          }
+          if (policeDistance <= 0) {
+            triggerCrash();
+            return;
+          }
+        }
+        score += metersPerSec * dt * (player.nitroActive ? 2.5 : 1.0);
+        roadScroll += (player.speed * 0.0085) * dt;
+        // Animate rain particles when in Rain weather
+        if (saveData.weather === 'RAIN') {
+          for (let i = 0; i < raindrops.length; i++) {
+            const d = raindrops[i];
+            d.y += d.speed * dt;
+            d.x -= 0.14 * dt;
+            if (d.y > 1.05) { d.y = -0.05; d.x = Math.random() * 1.15; }
+            if (d.x < -0.1) d.x = 1.05;
+          }
+        }
+<!-- ... existing code ... -->
+      function triggerCrash() {
+        el('hudQuickBar').classList.remove('active');
+        el('policeSirenOverlay').classList.remove('active');
+        screenShake = 18;
+        crashFlash = 1.0;
+        const p = project(player.x, 0.09);
+        spawnSparks(p.x, p.y - 30, 42);
+
+        const finalDist = Math.floor(distance);
+        if (finalDist > saveData.bestDist) {
+          saveData.bestDist = finalDist;
+        }
+        const distCoins = Math.floor(finalDist * 0.1);
+        const highCoins = Math.floor(highSpeedSec * 10);
+        const liftCoins = Math.floor(frontLiftSec * 15);
+        const escapeBonus = currentMode === 'POLICE' ? Math.floor(escapeSec * 12) : 0;
+        const racePrize = currentMode === 'FREE_RIDE' ? 0 : 350;
+        const raceBonus = currentMode === 'FREE_RIDE' ? 0 : 300;
+        const totalEarned = runCoins + distCoins + highCoins + liftCoins + escapeBonus + racePrize + raceBonus;
+
+        saveData.coins += distCoins + highCoins + liftCoins + escapeBonus + racePrize + raceBonus;
+<!-- ... existing code ... -->
+        // Draw weather & police effects overlay on canvas
+        if (typeof renderAtmosphere === 'function') {
+          renderAtmosphere(ctx, width, height);
+        }
+      }
+
+      // Renders Night streetlights/headlights, Rain drops/reflections, and Police chase car
+      function renderAtmosphere(context, w, h) {
+        const weather = saveData.weather || 'DAY';
+
+        if (weather === 'NIGHT') {
+          // Darken sky and road for Night Mode
+          context.save();
+          context.fillStyle = 'rgba(4, 9, 24, 0.56)';
+          context.fillRect(0, 0, w, h);
+
+          // Glowing roadside streetlights passing by
+          const lampCount = 5;
+          for (let i = 0; i < lampCount; i++) {
+            const t = ((roadScroll * 1.4 + i / lampCount) % 1);
+            const y = h * 0.44 + t * (h * 0.56);
+            const spread = w * (0.16 + t * 0.42);
+            [w * 0.5 - spread, w * 0.5 + spread].forEach((lx) => {
+              const g = context.createRadialGradient(lx, y - 34 * t, 2, lx, y - 34 * t, 38 * t + 8);
+              g.addColorStop(0, 'rgba(255, 240, 175, 0.85)');
+              g.addColorStop(1, 'rgba(255, 200, 90, 0)');
+              context.fillStyle = g;
+              context.beginPath();
+              context.arc(lx, y - 34 * t, 38 * t + 8, 0, Math.PI * 2);
+              context.fill();
+            });
+          }
+
+          // Player bike headlight beam cone
+          const px = w * 0.5 + player.x * w * 0.34;
+          const beam = context.createLinearGradient(px, h * 0.78, px, h * 0.42);
+          beam.addColorStop(0, 'rgba(255, 250, 210, 0.42)');
+          beam.addColorStop(1, 'rgba(255, 250, 210, 0)');
+          context.fillStyle = beam;
+          context.beginPath();
+          context.moveTo(px - 18, h * 0.8);
+          context.lineTo(px + 18, h * 0.8);
+          context.lineTo(px + 120, h * 0.42);
+          context.lineTo(px - 120, h * 0.42);
+          context.closePath();
+          context.fill();
+          context.restore();
+        } else if (weather === 'RAIN') {
+          // Overcast atmosphere + subtle wet road sheen
+          context.save();
+          context.fillStyle = 'rgba(15, 23, 42, 0.28)';
+          context.fillRect(0, 0, w, h);
+
+          // Animated diagonal raindrops
+          context.strokeStyle = 'rgba(186, 230, 253, 0.52)';
+          context.lineWidth = 1.4;
+          context.beginPath();
+          for (let i = 0; i < raindrops.length; i++) {
+            const d = raindrops[i];
+            const rx = d.x * w;
+            const ry = d.y * h;
+            context.moveTo(rx, ry);
+            context.lineTo(rx - 5, ry + d.len);
+          }
+          context.stroke();
+          context.restore();
+        }
+
+        // Pursuing Police Car rendered near the bottom-behind player in Police Chase Mode
+        if (currentMode === 'POLICE') {
+          const px = w * 0.5 + player.x * w * 0.34;
+          const py = h * (0.94 - Math.max(0, policeDistance - 0.12) * 0.14);
+          const flashRed = Math.floor(performance.now() / 160) % 2 === 0;
+          context.save();
+          // Police car body
+          context.fillStyle = '#0F172A';
+          context.fillRect(px - 26, py - 24, 52, 26);
+          context.fillStyle = '#F8FAFC';
+          context.fillRect(px - 20, py - 18, 40, 12);
+          // Flashing red/blue roof lightbar
+          context.fillStyle = flashRed ? '#EF4444' : '#3B82F6';
+          context.fillRect(px - 14, py - 29, 13, 6);
+          context.fillStyle = flashRed ? '#3B82F6' : '#EF4444';
+          context.fillRect(px + 1, py - 29, 13, 6);
+          // Glow halo
+          context.globalAlpha = 0.45;
+          context.fillStyle = flashRed ? '#EF4444' : '#3B82F6';
+          context.beginPath();
+          context.arc(px, py - 26, 36, 0, Math.PI * 2);
+          context.fill();
+          context.restore();
+        }
+      }
+<!-- ... existing code ... -->
